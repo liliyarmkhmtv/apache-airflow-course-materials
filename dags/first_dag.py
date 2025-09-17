@@ -6,7 +6,7 @@ from airflow.operators.python import PythonOperator
 
 default_args = {
     'owner': 'airflow',
-    'start_date': dt.datetime(2021, 1, 20),
+    'start_date': dt.datetime(2025, 9, 1),
     'retries': 2,
     'retry_delay': dt.timedelta(seconds=10),
 }
