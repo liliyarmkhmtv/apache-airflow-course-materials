@@ -6,7 +6,7 @@ from airflow.operators.python import get_current_context
 
 default_args = {
     'owner': 'airflow',
-    'start_date': dt.datetime(2021, 1, 20),
+    'start_date': dt.datetime(2025, 9, 1),
 }
 
 
