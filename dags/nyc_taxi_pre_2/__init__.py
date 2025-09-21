@@ -22,15 +22,15 @@ def to_parquet(**context):
 
 with DAG(
         dag_id='nyc_taxi_pre_2',
-        start_date=datetime(2020, 1, 1),
+        start_date=datetime(2025, 1, 1),
         schedule_interval='@monthly',
         catchup=False,
 ) as dag:
     check_file_task = SimpleHttpOperator(
         task_id='check_file',
         method='HEAD',
-        http_conn_id='nyc_yellow_taxi_id',
-        endpoint='yellow_tripdata_{{ execution_date.strftime("%Y-%m") }}.csv'
+        http_conn_id='nyc_taxi_http',
+        endpoint='trip-data/yellow_tripdata_{{ execution_date.strftime("%Y-%m") }}.parquet'
     )
 
     download_file_task = PythonOperator(

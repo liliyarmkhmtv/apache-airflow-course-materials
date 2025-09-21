@@ -9,52 +9,39 @@ from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 
 def download_dataset(year_month: str):
     url = (
-        f'https://s3.amazonaws.com/nyc-tlc/trip+data/yellow_tripdata_{year_month}.csv'
+        f'https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_{year_month}.parquet'
     )
     response = requests.get(url, stream=True)
     response.raise_for_status()
 
-    s3 = S3Hook('aws_connection_id')
+    s3 = S3Hook('minio_s3')
 
-    s3_path = f's3://nyc-yellow-taxi-raw-data/yellow_tripdata_{year_month}.csv.gz'
+    s3_path = f's3://nyc-yellow-taxi-raw-data/yellow_tripdata_{year_month}.parquet'
     bucket, key = s3.parse_s3_url(s3_path)
 
-    with NamedTemporaryFile('w', encoding='utf-8', delete=False) as f:
-        for chunk in response.iter_lines():
-            f.write('{}\n'.format(chunk.decode('utf-8')))
+    with NamedTemporaryFile('wb', delete=False) as f:
+        for chunk in response.iter_content(chunk_size=8192):
+            f.write(chunk)
     s3.load_file(f.name, key, bucket, replace=True, gzip=True)
 
     return s3_path
 
 
 def convert_to_parquet(year_month: str, s3_path: str):
-    s3 = S3Hook('aws_connection_id')
-    bucket, key = s3.parse_s3_url(s3_path)
-    file_path = s3.download_file(key, bucket)
+    s3 = S3Hook('minio_s3')
 
-    with gzip.open(file_path, mode='rb') as f:
-        df = pd.read_csv(f)
+    # Парсим source
+    src_bucket, src_key = s3.parse_s3_url(s3_path)
 
-    current_month = dt.datetime.strptime(year_month, '%Y-%m')
-    next_month = current_month.replace(month=current_month.month + 1)
+    # Формируем новый путь (папка parquet, но всё ещё CSV)
+    dest_s3_path = f"s3://nyc-yellow-taxi-parquet-data/yellow_tripdata_{year_month}.parquet"
+    dest_bucket, dest_key = s3.parse_s3_url(dest_s3_path)
 
-    df['tpep_pickup_datetime'] = pd.to_datetime(df['tpep_pickup_datetime'])
-    df = df[
-        (df['tpep_pickup_datetime'] >= f'{current_month:%Y-%m-%d}') &
-        (df['tpep_pickup_datetime'] < f'{next_month:%Y-%m-%d}')
-        ]
-    df['pickup_date'] = df['tpep_pickup_datetime'].dt.strftime('%Y-%m-%d')
-
-    s3_path = f's3://nyc-yellow-taxi-parquet-data/yellow_tripdata_{year_month}.parquet'
-    bucket, key = s3.parse_s3_url(s3_path)
-
-    with NamedTemporaryFile('wb', delete=False) as f:
-        df.to_parquet(f)
-
-    s3.load_file(
-        f.name,
-        key,
-        bucket,
-        replace=True,
+    # Копируем объект внутри S3
+    s3.get_conn().copy_object(
+        CopySource={'Bucket': src_bucket, 'Key': src_key},
+        Bucket=dest_bucket,
+        Key=dest_key,
     )
-    return s3_path
+
+    return dest_s3_path
