@@ -12,16 +12,16 @@ default_args = {
 
 @dag(default_args=default_args,
      schedule_interval='@monthly',
-     start_date=datetime(2020, 1, 1),
+     start_date=datetime(2025, 1, 1),
      catchup=False,
 )
 def nyc_taxi_dataset_dag():
 
     check_file = SimpleHttpOperator(
         method='HEAD',
-        endpoint='yellow_tripdata_{{ execution_date.strftime("%Y-%m") }}.csv',
+        endpoint='trip-data/yellow_tripdata_{{ execution_date.strftime("%Y-%m") }}.parquet',
         task_id='check_file',
-        http_conn_id='nyc_yellow_taxi_id'
+        http_conn_id='nyc_taxi_http',
     )
 
     @task

@@ -13,7 +13,7 @@ default_args = {
 
 
 with DAG(
-    start_date=dt.datetime(2021, 1, 1),
+    start_date=dt.datetime(2025, 1, 1),
     dag_id='nyc_taxi_2021_dag',
     schedule_interval='@monthly',
     default_args=default_args,
@@ -21,8 +21,8 @@ with DAG(
 
     check_if_exists = HttpSensor(
         method='HEAD',
-        endpoint='yellow_tripdata_{{ execution_date.strftime("%Y-%m") }}.csv',
-        http_conn_id='nyc_yellow_taxi_id',
+        endpoint='trip-data/yellow_tripdata_{{ execution_date.strftime("%Y-%m") }}.parquet',
+        http_conn_id='nyc_taxi_http',
         task_id='check_if_exists',
         poke_interval=60 * 60 * 24,  # every 24 hours
         mode='reschedule',
