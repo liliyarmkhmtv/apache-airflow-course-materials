@@ -14,6 +14,8 @@ x-airflow-common:
     AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth'
     AIRFLOW__CORE__MAX_ACTIVE_RUNS_PER_DAG: 2
     AIRFLOW__CORE__LAZY_LOAD_PLUGINS: 'false'
+    AIRFLOW_CONN_MINIO_S3: 'aws://access_key:secret_key@/?endpoint_url=http%3A%2F%2Fminio%3A9000'
+    AIRFLOW_CONN_NYC_TAXI_HTTP: "https://d37ci6vzurychx.cloudfront.net"
   volumes:
     - ./dags:/opt/airflow/dags
     - ./logs:/opt/airflow/logs
@@ -23,6 +25,8 @@ x-airflow-common:
   depends_on:
     &airflow-common-depends-on
     postgres:
+      condition: service_healthy
+    minio:
       condition: service_healthy
 
 services:
@@ -173,7 +177,11 @@ services:
     command:
       - bash
       - -c
-      - airflow
+      - |
+        airflow dags backfill \
+        --start-date 2024-03-01 \
+        --end-date 2024-07-01 \
+        nyc_taxi_2021_dag
 
 volumes:
   postgres-db-volume:
